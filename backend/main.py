@@ -45,14 +45,62 @@ FUNCTION_DB = {
     "0x4020f0": {"name": "DerivedClass::virtualFunc4", "signature": "virtualFunc4(double) -> void"},
 }
 
+
 # Mock call sites - in real implementation this would be found via cross-references
 CALL_SITES_DB = {
     "0x401000": [{"address": "0x405010", "function": "caller1", "instruction": "call rax"}],
     "0x401050": [{"address": "0x405020", "function": "caller2", "instruction": "call rdx"}],
     "0x402000": [{"address": "0x406010", "function": "derivedCaller", "instruction": "call rax"}],
-
-
 }
+
+
+# PUSH+JMP call/return analysis database
+# Pattern: PUSH <return_addr> followed by JMP <target> should be recognized as CALL
+CALL_RETURN_DB = {
+    # Pattern: PUSH immediate + JMP target
+    # Key: address of the PUSH instruction
+    "0x11581ba9": {
+        "push_address": "0x11581ba9",
+        "push_value": "0x1bc2",
+        "jmp_address": "FUN_1158_1182",
+        "jmp_target": "0x1182",
+        "description": "PUSH 0x1bc2; JMP FUN_1158_1182 - recognized as call to FUN_1158_1182",
+        "terminator_type": "CALL_TERMINATOR",
+    },
+    "0x11581bb1": {
+        "push_address": "0x11581bb1",
+        "push_value": "0x1bc2",
+        "jmp_address": "FUN_1158_16d0",
+        "jmp_target": "0x16d0",
+        "description": "PUSH 0x1bc2; JMP FUN_1158_16d0 - recognized as call to FUN_1158_16d0",
+        "terminator_type": "CALL_TERMINATOR",
+    },
+}
+
+# CALL_RETURN analysis models
+class CallReturnPattern(BaseModel):
+    push_address: str
+    push_value: str
+    jmp_address: str
+    jmp_target: str
+    description: str
+    terminator_type: str = "CALL_TERMINATOR"
+
+
+class CallReturnAnalyzeRequest(BaseModel):
+    function_address: str
+    instruction_address: str
+    has_push: bool = True
+    has_jmp: bool = True
+
+
+class CallReturnAnalyzeResponse(BaseModel):
+    function_address: str
+    instruction_address: str
+    recognized_pattern: Optional[CallReturnPattern] = None
+    decompiled_output: str
+    continues_after_call: bool
+
 
 # Switch recognition models
 class SwitchCase(BaseModel):
@@ -354,6 +402,60 @@ async def list_switch_functions():
         {"address": addr, "jump_table": info["jump_table_address"], "variable": info["switch_variable"]}
         for addr, info in SWITCH_DB.items()
     ]
+
+
+@app.post("/api/call-return/analyze", response_model=CallReturnAnalyzeResponse)
+async def analyze_call_return(request: CallReturnAnalyzeRequest):
+    """
+    Analyze a PUSH+JMP call pattern and recognize it as a CALL instruction.
+
+    When a function call uses a PUSH instruction to set the return address
+    followed by a JMP instruction to the target, this endpoint recognizes
+    the pattern as a CALL instruction, where the decompiler continues
+    execution after the call instead of returning.
+
+    The key pattern detected is:
+    - PUSH <return_address>  followed by
+    - JMP <target_function>
+
+    This is recognized as equivalent to a CALL instruction, where the
+    decompiler continues execution after the call instead of returning.
+    """
+    # Check for PUSH+JMP pattern in the database
+    pattern = CALL_RETURN_DB.get(request.instruction_address)
+
+    recognized_pattern = None
+    continues_after_call = False
+    decompiled_output = ""
+
+    if pattern:
+        recognized_pattern = CallReturnPattern(
+            push_address=pattern["push_address"],
+            push_value=pattern["push_value"],
+            jmp_address=pattern["jmp_address"],
+            jmp_target=pattern["jmp_target"],
+            description=pattern["description"],
+            terminator_type=pattern["terminator_type"],
+        )
+        continues_after_call = True
+        # Generate decompiled output showing the recognized call
+        target_func = pattern["jmp_target"]
+        decompiled_output = "\n".join([
+            "// PUSH return address + JMP to " + target_func,
+            "// Recognized as CALL (CALL_TERMINATOR)",
+            target_func + "();"
+        ])
+    else:
+        # No pattern recognized - treat as regular instruction
+        decompiled_output = "// Instruction at " + request.instruction_address + ": no PUSH+JMP call pattern recognized"
+
+    return CallReturnAnalyzeResponse(
+        function_address=request.function_address,
+        instruction_address=request.instruction_address,
+        recognized_pattern=recognized_pattern,
+        decompiled_output=decompiled_output,
+        continues_after_call=continues_after_call,
+    )
 
 
 if __name__ == "__main__":
