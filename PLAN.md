@@ -48,7 +48,7 @@ Tests: `backend/tests/test_switch.py`
 
 ### call-return-analysis — PUSH+JMP call/return analysis
 
-Status: planned
+Status: done
 
 Acceptance:
 - Recognizes PUSH return address + JMP as CALL
