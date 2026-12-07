@@ -60,7 +60,7 @@
     {
       "id": "call-return-analysis",
       "title": "PUSH+JMP call/return analysis",
-      "status": "planned",
+      "status": "done",
       "acceptance": [
         "Recognizes PUSH return address + JMP as CALL",
         "Decompiler continues after call instead of returning"
