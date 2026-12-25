@@ -180,7 +180,35 @@ def recognize_switch_pattern(switch_variable, cases):
         for i in range(len(case_values) - 1)
     )
 
+    # Pre-compute first and last values for later use
+    first_value = case_values[0]
+    last_value = case_values[-1]
+
+    # Check for arithmetic progression (constant step between case values)
+    # This covers patterns like {10, 20, 30}, {2, 4, 6, 8}, etc.
+    is_arithmetic = False
+    step = None
+    if len(case_values) >= 3:
+        diff = case_values[1] - case_values[0]
+        is_arithmetic = all(
+            case_values[i + 1] - case_values[i] == diff
+            for i in range(len(case_values) - 1)
+        )
+        step = diff
+
     if not is_consecutive:
+        # If it's an arithmetic progression, treat as switch_statement with step
+        if is_arithmetic:
+            expected_range = list(range(first_value, last_value + 1, step)) if step != 0 else case_values
+            if case_values == expected_range:
+                return {
+                    'pattern': 'switch_statement',
+                    'variable': switch_variable,
+                    'case_count': len(cases),
+                    'range': (first_value, last_value),
+                    'step': step,
+                    'case_values': case_values,
+                }
         # Not a typical consecutive-switch pattern, but might still be a jump table
         # Check if there are multiple distinct targets
         target_addresses = set(c.target_address for c in sorted_cases)
@@ -193,21 +221,6 @@ def recognize_switch_pattern(switch_variable, cases):
                 'case_values': case_values,
                 'targets': list(target_addresses),
             }
-
-    # Consecutive case values - this is a classic switch statement pattern
-    first_value = case_values[0]
-    last_value = case_values[-1]
-    expected_range = list(range(first_value, last_value + 1))
-
-    if case_values == expected_range:
-        # Perfect consecutive range starting from first_value
-        return {
-            'pattern': 'switch_statement',
-            'variable': switch_variable,
-            'case_count': len(cases),
-            'range': (first_value, last_value),
-            'case_values': case_values,
-        }
 
     # Check for common patterns: starting from 0, 1, or other defaults
     if first_value == 0 and is_consecutive:

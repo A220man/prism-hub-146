@@ -1,6 +1,18 @@
 # Changelog
 
+## 1.12.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.11.0 — work-in-progress checkpoint
+
+### Added
+- **Enhanced switch pattern recognition**: `recognize_switch_pattern()` now detects arithmetic progressions
+  (e.g., {10, 20, 30}, {2, 4, 6, 8}) as `switch_statement` patterns with step values,
+  in addition to consecutive-range and jump-table classifications
+
+### Changed
+- `backend/main.py`: Added arithmetic progression detection in `recognize_switch_pattern()` function
 
 Partial code published for continued development. Known issues: STATUS.md.
 
