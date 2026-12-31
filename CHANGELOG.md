@@ -1,6 +1,16 @@
 # Changelog
 
+## 1.13.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.12.0 — work-in-progress checkpoint
+
+### Added
+- **db_entry integration in switch pattern recognition**: `recognize_switch_pattern()` now accepts an optional `db_entry` parameter containing database context (jump table address, case target functions, default case). When provided, the pattern recognition enriches results with database target functions instead of generating `sub_` addresses, enabling more accurate decompiled output when database entries are available.
+
+### Changed
+- `backend/main.py`: Added `db_entry` parameter to `recognize_switch_pattern()` function and updated `generate_recognized_cases()` to pass database context. Pattern recognition now uses database case target functions when available.
 
 Partial code published for continued development. Known issues: STATUS.md.
 

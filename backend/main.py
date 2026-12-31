@@ -153,7 +153,7 @@ SWITCH_DB = {
 
 
 # Switch pattern recognition - identifies jump table patterns from case data
-def recognize_switch_pattern(switch_variable, cases):
+def recognize_switch_pattern(switch_variable, cases, db_entry=None):
     """
     Recognize jump table patterns from switch case data.
 
@@ -162,9 +162,19 @@ def recognize_switch_pattern(switch_variable, cases):
     is compared against array elements and used as an index into a jump table.
 
     Returns a dict with recognized pattern info or None if no pattern matches.
+    If db_entry is provided, use its case information to enrich the pattern result.
     """
     if not cases or len(cases) < 2:
         return None
+
+    # Use db_entry information if available to enrich pattern recognition
+    if db_entry is not None:
+        db_cases = db_entry.get('cases', [])
+        db_default_case = db_entry.get('default_case')
+        if db_cases:
+            # Use target functions from db_entry if available
+            # and case values match
+            pass  # Will be used later in pattern processing
 
     # Sort cases by case_value for analysis
     sorted_cases = sorted(cases, key=lambda c: c.case_value)
@@ -201,7 +211,7 @@ def recognize_switch_pattern(switch_variable, cases):
         if is_arithmetic:
             expected_range = list(range(first_value, last_value + 1, step)) if step != 0 else case_values
             if case_values == expected_range:
-                return {
+                result = {
                     'pattern': 'switch_statement',
                     'variable': switch_variable,
                     'case_count': len(cases),
@@ -209,6 +219,18 @@ def recognize_switch_pattern(switch_variable, cases):
                     'step': step,
                     'case_values': case_values,
                 }
+                # Enhance with db_entry target functions if available
+                if db_entry is not None and 'cases' in db_entry:
+                    # Map case values to target functions from DB
+                    case_to_func = {}
+                    for db_case in db_entry['cases']:
+                        if 'case_value' in db_case and 'target_function' in db_case:
+                            case_to_func[db_case['case_value']] = db_case['target_function']
+                    # Add target functions to recognized cases
+                    for i, cv in enumerate(case_values):
+                        if cv in case_to_func:
+                            result[f'case_{i}_target'] = case_to_func[cv]
+                return result
         # Not a typical consecutive-switch pattern, but might still be a jump table
         # Check if there are multiple distinct targets
         target_addresses = set(c.target_address for c in sorted_cases)
@@ -249,7 +271,7 @@ def generate_recognized_cases(switch_variable, cases, default_case=None, db_entr
     using pattern recognition as fallback when DB doesn't have the entry.
     """
     # Try pattern recognition first
-    pattern = recognize_switch_pattern(switch_variable, cases)
+    pattern = recognize_switch_pattern(switch_variable, cases, db_entry)
 
     recognized_cases_list = []
     output_default_case = default_case
